@@ -1,0 +1,49 @@
+services:
+  blackbox:
+    image: agent-infra-blackbox:latest
+    container_name: agent-infra-blackbox
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      BIND_HOST: "0.0.0.0"
+      PORT: "8793"
+      DB_PATH: "/data/blackbox.db"
+    ports:
+      # LAN-only: bind exclusively to the server LAN address, never 0.0.0.0.
+      - "192.0.2.10:${PORT:-8793}:8793"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 128
+    cpus: 1.0
+    volumes:
+      - blackbox-data:/data
+    networks:
+      - blackbox-net
+    healthcheck:
+      test: ["CMD", "blackbox", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  blackbox-data:
+    name: agent-infra-blackbox-data
+
+networks:
+  # Own bridge network. Not proxy-net, not shared with any other stack.
+  blackbox-net:
+    name: agent-infra-blackbox-net
+    driver: bridge
