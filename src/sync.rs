@@ -311,7 +311,7 @@ pub fn opencode_runs(db_file: &str, host: &str, since: Option<i64>) -> Result<Ve
             });
         }
     }
-    runs.sort_by(|a, b| b.started_at.cmp(&a.started_at));
+    runs.sort_by_key(|run| std::cmp::Reverse(run.started_at));
     Ok(runs)
 }
 
