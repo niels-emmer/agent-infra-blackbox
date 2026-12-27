@@ -66,3 +66,12 @@ blackbox sync-git ~/repositories/agent-infra
 - Runs are upserted by `run_uid`; changes by `change_uid` or `<kind>:<repo>:<sha>`.
 - `meta.files` is what `who_touched` searches — keep it a JSON array of repo-relative paths.
 - `since` everywhere is epoch **seconds**.
+
+## Offboarding (removing the service)
+
+1. **OpenCode:** remove `mcp.servers.blackbox` from `~/.config/opencode/opencode.json`; delete the `BLACKBOX_MCP_TOKEN` line from `~/.config/opencode/agent-infra.env`; restart the OpenCode service.
+2. **NanoClaw:** `ncl groups config remove-mcp-server --id <group-id> --name blackbox`; delete `blackbox.token` from the group folder; sync `container.json`; restart the group.
+3. **Keyward:** remove the `blackbox` backend from `KEYWARD_BACKENDS` and delete `/run/secrets/blackbox_token`; restart keyward. Scoped principals that reference `blackbox:*` or `blackbox:<tool>` are revoked or updated.
+4. **Atlas:** unregister the service (`DELETE /v1/services/{id}`).
+5. **Host:** `cd /home/deploy/docker/agent-infra-blackbox && docker compose down`; delete the deploy dir; `docker volume rm agent-infra-blackbox-data` (the ledger); `docker rmi agent-infra-blackbox:latest`. Stop any scheduled `sync-opencode` / `sync-git` runs on the operator machine.
+6. **Bookkeeping:** remove the rows from gbrain `notes/home-lan-services` and the `agent-infra-blackbox` entry from the environment snapshot.
