@@ -6,6 +6,9 @@
   `idle_outcome` (`succeeded` / `failed` / `interrupted`), `idle`, `open` (updated within
   24 h, no end marker), else `ended` — instead of marking every non-archived session
   `open`. Legacy `session` rows without idle fields become `ended`.
+- Text length limits now count characters, not bytes (`validate_text`), matching the
+  error message and the sync's `chars()` truncation. Multi-byte commit bodies were
+  rejected with `summary must be at most 4000 characters` after truncation.
 
 ## [0.1.0] — 2026-12-26
 

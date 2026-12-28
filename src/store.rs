@@ -63,7 +63,9 @@ pub fn now_epoch() -> i64 {
 
 fn validate_text(field: &str, value: Option<&str>, max_len: usize) -> Result<()> {
     if let Some(v) = value {
-        if v.len() > max_len {
+        // Count characters, not bytes: sync truncates with `.chars()` and the error
+        // message speaks in characters; multi-byte text must fit the same bound.
+        if v.chars().count() > max_len {
             bail!("{field} must be at most {max_len} characters");
         }
         if v.chars()

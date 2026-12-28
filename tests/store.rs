@@ -172,6 +172,21 @@ fn change_upsert_derives_uid_and_lists() {
             ..Default::default()
         })
         .is_err());
+    // Length limits count characters, not bytes: 4000 multi-byte chars fit.
+    assert!(store
+        .upsert_change(ChangeInput {
+            kind: "note".into(),
+            summary: Some("\u{e9}".repeat(4000)),
+            ..Default::default()
+        })
+        .is_ok());
+    assert!(store
+        .upsert_change(ChangeInput {
+            kind: "note".into(),
+            summary: Some("\u{e9}".repeat(4001)),
+            ..Default::default()
+        })
+        .is_err());
 }
 
 #[test]
