@@ -20,11 +20,11 @@ CLI: `sync-opencode [--host …] [--db …] [--since …] [--base-url …] [--dr
 
 - `src/store.rs` — SQLite `runs` + `changes` tables; `upsert_run` (by `run_uid`), `upsert_change` (by `change_uid` or `<kind>:<repo>:<sha>`), `list_runs`, `list_changes`, `cost` (totals + per-actor), `who_touched` (matches `meta.files`: exact / prefix / substring), `timeline` (merged, sorted). Text validation rejects control chars except `\n \r \t`; `meta` ≤ 16 KB.
 - `src/server.rs` — `BlackboxServer` (rmcp `ServerHandler`), 7 tools (`help`, `runs`, `changes`, `cost`, `who_touched`, `timeline`, `record_change`).
-- `src/sync.rs` — `git_log` (`git log --format=%H%x1f…`, files via `git show --name-only`), `commit_to_change` (`is_ai` from `[ai]` in subject/body), `opencode_runs` (read-only SQLite: `session` + `session_v2`, tool counts from `session_part.type` / `part.data.type`), `parse_model` (`{providerID,id}` JSON → `provider/id`), payload serialisers.
+- `src/sync.rs` — `git_log` (`git log --format=%H%x1f…`, files via `git show --name-only`), `commit_to_change` (`is_ai` from `[ai]` in subject/body), `opencode_runs` (read-only SQLite: `session` + `session_v2`, tool counts from `session_part.type` / `part.data.type`; status from `time_archived` / `idle_outcome` / `time_idle`, else `open` within 24 h or `ended`), `parse_model` (`{providerID,id}` JSON → `provider/id`), payload serialisers.
 - `src/app.rs` — axum router: `/healthz` (open), `/openapi.json`, `/`, `/mcp`, `/v1/runs`, `/v1/changes`, `/v1/cost`, `/v1/timeline`, `/v1/who-touched` (bearer). 1 MiB body cap; security headers.
 - `src/config.rs` — env config (`PORT`, `BIND_HOST`, `PUBLIC_BASE_URL`, `DB_PATH`, token).
 - `src/main.rs` — clap CLI + `serve`.
-- Tests: `tests/store.rs` (5), `tests/sync.rs` (4), `tests/dispatch.rs` (2).
+- Tests: `tests/store.rs` (5), `tests/sync.rs` (7), `tests/dispatch.rs` (2).
 
 ## Invariants / traps
 

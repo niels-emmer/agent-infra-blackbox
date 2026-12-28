@@ -189,6 +189,55 @@ fn table_exists(conn: &Connection, name: &str) -> bool {
     .unwrap_or(false)
 }
 
+fn table_has_column(conn: &Connection, table: &str, column: &str) -> bool {
+    let sql = format!("PRAGMA table_info({table})");
+    conn.prepare(&sql)
+        .and_then(|mut stmt| {
+            let mut rows = stmt.query([])?;
+            let mut found = false;
+            while let Some(row) = rows.next()? {
+                if row.get::<_, String>(1)? == column {
+                    found = true;
+                    break;
+                }
+            }
+            Ok(found)
+        })
+        .unwrap_or(false)
+}
+
+/// Window in which a session without an explicit end marker still counts as `open`.
+const OPEN_WINDOW_SECS: i64 = 24 * 60 * 60;
+
+/// Derive a run's status from OpenCode's session fields (times in epoch seconds).
+///
+/// `session_v2` records how a session ended: `time_archived` → `archived`,
+/// else `idle_outcome` (`succeeded` / `failed` / `interrupted`), else `time_idle`
+/// → `idle`. Rows without any end marker (legacy `session` rows, or sessions
+/// predating OpenCode's idle tracking) are `open` only if updated within
+/// [`OPEN_WINDOW_SECS`], otherwise `ended`.
+pub fn run_status(
+    time_archived: Option<i64>,
+    time_idle: Option<i64>,
+    idle_outcome: Option<&str>,
+    time_updated: Option<i64>,
+    now: i64,
+) -> String {
+    if time_archived.is_some() {
+        return "archived".to_string();
+    }
+    if let Some(outcome) = idle_outcome.map(str::trim).filter(|s| !s.is_empty()) {
+        return truncate(outcome, 40);
+    }
+    if time_idle.is_some() {
+        return "idle".to_string();
+    }
+    match time_updated {
+        Some(updated) if updated >= now - OPEN_WINDOW_SECS => "open".to_string(),
+        _ => "ended".to_string(),
+    }
+}
+
 /// Read OpenCode sessions (`session` + `session_v2`) from its SQLite DB as run records.
 ///
 /// Read-only: opens the DB with `SQLITE_OPEN_READ_ONLY` (WAL is honoured).
@@ -224,13 +273,27 @@ pub fn opencode_runs(db_file: &str, host: &str, since: Option<i64>) -> Result<Ve
         }
     }
 
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
     let mut runs = Vec::new();
     for table in ["session", "session_v2"] {
         if !table_exists(&conn, table) {
             continue;
         }
+        // v2 tracks how a session ended; the legacy v1 table has no such columns.
+        let extra_cols = match (
+            table_has_column(&conn, table, "time_idle"),
+            table_has_column(&conn, table, "idle_outcome"),
+        ) {
+            (true, true) => ", time_idle, idle_outcome",
+            (true, false) => ", time_idle, NULL",
+            (false, true) => ", NULL, idle_outcome",
+            (false, false) => ", NULL, NULL",
+        };
         let sql = format!(
-            "SELECT id, parent_id, directory, title, agent, model, cost, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, time_created, time_updated, time_archived FROM {table}"
+            "SELECT id, parent_id, directory, title, agent, model, cost, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, time_created, time_updated, time_archived{extra_cols} FROM {table}"
         );
         let mut stmt = conn.prepare(&sql)?;
         let iter = stmt.query_map([], |row| {
@@ -250,6 +313,8 @@ pub fn opencode_runs(db_file: &str, host: &str, since: Option<i64>) -> Result<Ve
                 row.get::<_, Option<i64>>(12)?,
                 row.get::<_, Option<i64>>(13)?,
                 row.get::<_, Option<i64>>(14)?,
+                row.get::<_, Option<i64>>(15)?,
+                row.get::<_, Option<String>>(16)?,
             ))
         })?;
         for row in iter {
@@ -269,6 +334,8 @@ pub fn opencode_runs(db_file: &str, host: &str, since: Option<i64>) -> Result<Ve
                 time_created,
                 time_updated,
                 time_archived,
+                time_idle,
+                idle_outcome,
             ) = row?;
             let started_at = time_created.map(|ms| ms / 1000);
             if let (Some(since), Some(started)) = (since, started_at) {
@@ -284,14 +351,13 @@ pub fn opencode_runs(db_file: &str, host: &str, since: Option<i64>) -> Result<Ve
                 harness: Some("opencode".to_string()),
                 session_id: Some(id.clone()),
                 model: parse_model(model_raw.as_deref()),
-                status: Some(
-                    if time_archived.is_some() {
-                        "archived"
-                    } else {
-                        "open"
-                    }
-                    .to_string(),
-                ),
+                status: Some(run_status(
+                    time_archived,
+                    time_idle,
+                    idle_outcome.as_deref(),
+                    time_updated.map(|ms| ms / 1000),
+                    now,
+                )),
                 started_at,
                 ended_at: time_updated.map(|ms| ms / 1000),
                 tokens_in: tokens_input,

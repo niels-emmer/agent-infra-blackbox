@@ -1,5 +1,9 @@
 # Decision log — blackbox
 
+## 2026-12-28 — run status from session idle state
+
+- **`sync-opencode` status:** previously every non-archived session was written `open` even though `ended_at` was set (all 96 synced runs showed `open`). `session_v2` records how a run ended: `idle_outcome` (`succeeded` / `failed` / `interrupted`) and `time_idle`. Status now follows `time_archived` → `archived`, else `idle_outcome` verbatim (truncated to 40), else `time_idle` → `idle`, else `open` only when `time_updated` is within 24 h, otherwise `ended`. The 24 h fallback covers the ~963 pre-Sep-2026 sessions (and all legacy `session` rows) that predate idle tracking — leaving them `open` would falsely show them as live runs. Columns are probed with `PRAGMA table_info`. Rejected: inferring "ended" from `ended_at` alone (always set) or collapsing outcomes to `done` (loses failure/interrupt signal). Resync is idempotent and rewrites existing rows' status.
+
 ## 2026-12-26 — initial design
 
 - **Two tables, upsert by uid:** `runs` keyed by `run_uid` (`opencode:<host>:<session_id>`), `changes` keyed by `change_uid` (`<kind>:<repo>:<sha>` when a sha is given, else `manual:<uuid>`). Makes every sync and `record_change` idempotent. Rejected: append-only event log (signalhub already does that); a separate table per change kind.

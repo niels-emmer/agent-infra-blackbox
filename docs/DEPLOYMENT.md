@@ -51,6 +51,13 @@ blackbox sync-opencode --host mac --dry-run \
 
 Both are idempotent upserts, so re-running is safe. (Alternative: copy the binary + a DB snapshot to the host and run sync there.)
 
+**Loopback relay (no more curl gymnastics).** The dual-homed Mac cannot reach LAN IPs from
+Bun or Rust directly, but it can reach loopback. A small loopback TCP relay
+(`~/.config/opencode/scripts/lan-relay.mjs`, LaunchAgent `com.nemmer.lan-relay`,
+`127.0.0.1:18793 → 192.168.101.252:8793` for blackbox) gives both OpenCode's MCP client
+and the sync CLI a working endpoint: pass `--base-url http://127.0.0.1:18793`. The
+scheduled Mac sync (LaunchAgent `com.nemmer.blackbox-sync`) uses that relay.
+
 ## Verification checklist
 
 ```sh

@@ -22,7 +22,7 @@ Examples use `192.0.2.10` as a placeholder for your server's LAN address.
 
 ## Sync helpers (CLI)
 
-- `blackbox sync-opencode [--host mac] [--db ~/.local/share/opencode/opencode.db] [--since <epoch>]` — reads OpenCode's SQLite (`session` + `session_v2`, read-only) and upserts each session as a run, with token/cost/tool-call counts (`run_uid = opencode:<host>:<session_id>`).
+- `blackbox sync-opencode [--host mac] [--db ~/.local/share/opencode/opencode.db] [--since <epoch>]` — reads OpenCode's SQLite (`session` + `session_v2`, read-only) and upserts each session as a run, with token/cost/tool-call counts (`run_uid = opencode:<host>:<session_id>`). Status comes from the session: `archived` (`time_archived`), else the `idle_outcome` verbatim (currently `succeeded` / `failed` / `interrupted`), else `idle` (`time_idle`), else `open` when updated within the last 24 h, else `ended` (legacy `session` rows and sessions predating idle tracking).
 - `blackbox sync-git <repo> [--repo-name name] [--since <epoch>] [--limit 200]` — reads `git log` (newest first) and upserts each commit as a `commit` change (`change_uid = commit:<repo>:<sha>`, `is_ai` from an `[ai]` marker, `meta.files` from `git show --name-only`).
 
 Both re-run idempotently and post to `BLACKBOX_BASE_URL` (default `http://127.0.0.1:$PORT`) with the bearer token (`BLACKBOX_MCP_TOKEN` or `MCP_TOKEN`/`MCP_TOKEN_FILE`). `--dry-run` prints the payloads.
@@ -81,7 +81,7 @@ blackbox sync-git <repo> [--repo-name name] [--since <epoch>] [--limit N] [--bas
 
 ## Testing
 
-`cargo test` — 11 tests: store (5: run upsert + filters, cost aggregation, change upsert + uid derivation + validation, who_touched, timeline), sync (4: OpenCode fixture with both tables + tool counts + payload, URI-path guard, helpers, git repo fixture), dispatch (2: tool surface, record→query round-trip + errors). CI: fmt, clippy `-D warnings`, tests, release build, `cargo audit` (one allowed unmaintained warning: `chrono`, transitive via `rmcp`).
+`cargo test` — 14 tests: store (5: run upsert + filters, cost aggregation, change upsert + uid derivation + validation, who_touched, timeline), sync (7: OpenCode fixture with both tables + tool counts + payload + status derivation, URI-path guard, legacy/partial-column fallbacks, helpers, git repo fixture), dispatch (2: tool surface, record→query round-trip + errors). CI: fmt, clippy `-D warnings`, tests, release build, `cargo audit` (one allowed unmaintained warning: `chrono`, transitive via `rmcp`).
 
 ## Deploy
 

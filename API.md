@@ -49,6 +49,7 @@ curl -fsS "$BASE/mcp" -H "Authorization: Bearer $TOKEN" -H "$ACCEPT" -H 'Content
 ## Record shapes
 
 Run: `{id, run_uid, actor, host, harness, session_id, model, status, started_at, ended_at, tokens_in, tokens_out, cost_usd, tool_calls, summary, meta}`.
+`sync-opencode` derives `status` from the OpenCode session: `archived` (`time_archived`), else the `idle_outcome` verbatim (currently `succeeded` / `failed` / `interrupted`), else `idle` (`time_idle`), else `open` when updated within the last 24 h, else `ended` (legacy `session` rows and sessions predating idle tracking).
 
 Change: `{id, change_uid, kind, repo, ref, sha, actor, is_ai, title, summary, url, at, meta}`.
 
