@@ -10,12 +10,21 @@ Install the agent-infra blackbox MCP server for me.
 Read these first:
 - https://raw.githubusercontent.com/niels-emmer/agent-infra-blackbox/main/INSTALL.md
 - https://raw.githubusercontent.com/niels-emmer/agent-infra-blackbox/main/API.md
+- https://raw.githubusercontent.com/niels-emmer/agent-infra-blackbox/main/AGENT-USAGE.md
 
 Server: http://192.0.2.10:8793/mcp  (MCP Streamable HTTP)
 Auth:   Authorization: Bearer $BLACKBOX_MCP_TOKEN   (token in ~/.config/opencode/agent-infra.env)
 
 Add it to my OpenCode MCP config as mcp.servers.blackbox (type remote), then verify
 with initialize + tools/list and call the `help` tool. Tell me what it can do.
+
+Then make the usage rules always-on: copy the block from AGENT-USAGE.md into my agent's
+global instructions. For OpenCode, write it to
+`~/.config/opencode/instructions/agent-infra-blackbox.md` and add that path to the
+`instructions` array in `~/.config/opencode/opencode.json`. For other hosts, append the
+delimited block to my global `AGENTS.md` (or `CLAUDE.md` for Claude Code), replacing any
+existing block between the `agent-infra:blackbox:start`/`agent-infra:blackbox:end` markers.
+Confirm the instruction file is loaded and call `help`.
 ```
 
 ## Manual steps
@@ -43,6 +52,9 @@ with initialize + tools/list and call the `help` tool. Tell me what it can do.
    Then `initialize` + `tools/list` with the bearer token lists 7 tools.
 
 5. Ask your agent to call `help`, `cost`, and `timeline`.
+6. Install the usage rules so the agent knows when to call it (see [AGENT-USAGE.md](AGENT-USAGE.md)):
+   - **OpenCode:** write the delimited block to `~/.config/opencode/instructions/agent-infra-blackbox.md` and add that path to the `instructions` array in `~/.config/opencode/opencode.json`.
+   - **Other hosts:** append the delimited block to your global `AGENTS.md` (or `CLAUDE.md` for Claude Code), replacing any existing block between the `agent-infra:blackbox:start`/`agent-infra:blackbox:end` markers.
 
 ## Feeding it data
 
@@ -66,6 +78,7 @@ blackbox sync-git ~/repositories/agent-infra
 - Runs are upserted by `run_uid`; changes by `change_uid` or `<kind>:<repo>:<sha>`.
 - `meta.files` is what `who_touched` searches — keep it a JSON array of repo-relative paths.
 - `since` everywhere is epoch **seconds**.
+- Usage contract: AGENT-USAGE.md (mirrored in MCP `instructions` and tool descriptions).
 
 ## Offboarding (removing the service)
 
@@ -74,4 +87,5 @@ blackbox sync-git ~/repositories/agent-infra
 3. **Keyward:** remove the `blackbox` backend from `KEYWARD_BACKENDS` and delete `/run/secrets/blackbox_token`; restart keyward. Scoped principals that reference `blackbox:*` or `blackbox:<tool>` are revoked or updated.
 4. **Atlas:** unregister the service (`DELETE /v1/services/{id}`).
 5. **Host:** `cd /home/deploy/docker/agent-infra-blackbox && docker compose down`; delete the deploy dir; `docker volume rm agent-infra-blackbox-data` (the ledger); `docker rmi agent-infra-blackbox:latest`. Stop any scheduled `sync-opencode` / `sync-git` runs on the operator machine.
-6. **Bookkeeping:** remove the rows from gbrain `notes/home-lan-services` and the `agent-infra-blackbox` entry from the environment snapshot.
+6. **Usage rules:** delete `~/.config/opencode/instructions/agent-infra-blackbox.md` and its path from the `instructions` array in `~/.config/opencode/opencode.json`, or delete the `agent-infra:blackbox:start`…`agent-infra:blackbox:end` block from your global `AGENTS.md` / `CLAUDE.md`.
+7. **Bookkeeping:** remove the rows from gbrain `notes/home-lan-services` and the `agent-infra-blackbox` entry from the environment snapshot.

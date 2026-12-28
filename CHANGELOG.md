@@ -9,6 +9,10 @@
 - Text length limits now count characters, not bytes (`validate_text`), matching the
   error message and the sync's `chars()` truncation. Multi-byte commit bodies were
   rejected with `summary must be at most 4000 characters` after truncation.
+- Agent usage contract: MCP server `instructions`, tool descriptions and the `help`
+  text now say when to call `record_change` (after a PR/CI/deploy/note) and when to
+  query the ledger first; new `AGENT-USAGE.md` (delimited block) is installed as
+  always-on instructions by the `INSTALL.md` prompt.
 
 ## [0.1.0] — 2026-12-26
 

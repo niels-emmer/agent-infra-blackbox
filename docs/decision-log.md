@@ -1,5 +1,9 @@
 # Decision log — blackbox
 
+## 2026-12-28 — agent usage contract (three layers)
+
+- **Three layers, no cross-service coupling:** (1) MCP server `instructions`, tool descriptions and the `help` text carry the when-to-use triggers for every host that connects — universal, no install step; (2) `AGENT-USAGE.md` (a delimited `agent-infra:blackbox:start`/`end` block) plus the `INSTALL.md` prompt install the same rules as always-on global instructions (OpenCode `instructions` array file, or appended to `AGENTS.md`/`CLAUDE.md`), so the agent knows when to call the service before it has seen a tool description; (3) the repo's docs (`README.md`, `API.md`, `AGENTS.md`) point at it. Rejected: a shared cross-service contract file or a kit-level constant (couples five repos' release cadence for prose); relying on tool descriptions alone (an agent only sees them after deciding to look at the tool). Tests in `tests/dispatch.rs` assert the trigger phrases so the layers cannot drift.
+
 ## 2026-12-28 — run status from session idle state
 
 - **`sync-opencode` status:** previously every non-archived session was written `open` even though `ended_at` was set (all 96 synced runs showed `open`). `session_v2` records how a run ended: `idle_outcome` (`succeeded` / `failed` / `interrupted`) and `time_idle`. Status now follows `time_archived` → `archived`, else `idle_outcome` verbatim (truncated to 40), else `time_idle` → `idle`, else `open` only when `time_updated` is within 24 h, otherwise `ended`. The 24 h fallback covers the ~963 pre-Sep-2026 sessions (and all legacy `session` rows) that predate idle tracking — leaving them `open` would falsely show them as live runs. Columns are probed with `PRAGMA table_info`. Rejected: inferring "ended" from `ended_at` alone (always set) or collapsing outcomes to `done` (loses failure/interrupt signal). Resync is idempotent and rewrites existing rows' status.

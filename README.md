@@ -58,7 +58,7 @@ Rust 1.91 · axum 0.8 · rmcp 3.17 · rusqlite (bundled SQLite, WAL) · clap · 
 
 ## Install into your agent
 
-See [INSTALL.md](INSTALL.md). Or:
+See [INSTALL.md](INSTALL.md). When-to-use rules for agents: [AGENT-USAGE.md](AGENT-USAGE.md). Or:
 
 ```json
 {
@@ -81,7 +81,7 @@ blackbox sync-git <repo> [--repo-name name] [--since <epoch>] [--limit N] [--bas
 
 ## Testing
 
-`cargo test` — 14 tests: store (5: run upsert + filters, cost aggregation, change upsert + uid derivation + validation, who_touched, timeline), sync (7: OpenCode fixture with both tables + tool counts + payload + status derivation, URI-path guard, legacy/partial-column fallbacks, helpers, git repo fixture), dispatch (2: tool surface, record→query round-trip + errors). CI: fmt, clippy `-D warnings`, tests, release build, `cargo audit` (one allowed unmaintained warning: `chrono`, transitive via `rmcp`).
+`cargo test` — 16 tests: store (5: run upsert + filters, cost aggregation, change upsert + uid derivation + validation, who_touched, timeline), sync (7: OpenCode fixture with both tables + tool counts + payload + status derivation, URI-path guard, legacy/partial-column fallbacks, helpers, git repo fixture), dispatch (4: tool surface, usage-contract trigger phrases in instructions/tool descriptions, help `When to use`, record→query round-trip + errors). CI: fmt, clippy `-D warnings`, tests, release build, `cargo audit` (one allowed unmaintained warning: `chrono`, transitive via `rmcp`).
 
 ## Deploy
 

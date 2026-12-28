@@ -1,6 +1,7 @@
 # blackbox — Agent API
 
 Machine-readable spec: `GET /openapi.json` (bearer token required; includes `x-mcp-tools`).
+When-to-use rules for agents: [AGENT-USAGE.md](AGENT-USAGE.md) (mirrored in MCP `instructions` and tool descriptions).
 
 - **Base URL (LAN):** `http://192.0.2.10:8793`
 - **MCP endpoint:** `POST http://192.0.2.10:8793/mcp` (MCP Streamable HTTP, stateless, JSON-RPC 2.0, JSON responses)

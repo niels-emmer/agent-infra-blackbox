@@ -46,6 +46,55 @@ fn tool_defs_cover_the_public_surface() {
     assert_eq!(names, expected);
 }
 
+fn description(name: &str) -> String {
+    BlackboxServer::tool_defs()
+        .iter()
+        .find(|t| t.name == name)
+        .and_then(|t| t.description.as_deref())
+        .unwrap_or("")
+        .to_string()
+}
+
+#[test]
+fn usage_contract_triggers_are_in_instructions_and_tool_descriptions() {
+    use rmcp::ServerHandler;
+
+    let instructions = server().0.get_info().instructions.unwrap_or_default();
+    assert!(
+        instructions.contains("supply the signals"),
+        "{instructions}"
+    );
+    assert!(instructions.contains("record_change"), "{instructions}");
+    assert!(instructions.contains("every 15 min"), "{instructions}");
+    assert!(instructions.contains("before asking"), "{instructions}");
+
+    let record = description("record_change");
+    assert!(record.contains("AFTER opening"), "{record}");
+    assert!(record.contains("is_ai=true"), "{record}");
+    assert!(record.contains("no secrets"), "{record}");
+    assert!(record.contains("Idempotent by change_uid"), "{record}");
+
+    assert!(description("runs").contains("before asking what ran"));
+    assert!(description("changes").contains("before asking what changed"));
+    assert!(description("cost").contains("before asking what it cost"));
+    assert!(description("who_touched").contains("who touched a path"));
+    assert!(description("timeline").contains("before asking what happened"));
+}
+
+#[test]
+fn help_text_has_when_to_use_section() {
+    let help = blackbox::server::HELP;
+    assert!(help.contains("## When to use"), "{help}");
+    assert!(
+        help.contains("record_change(kind=pr|ci|deploy|note"),
+        "{help}"
+    );
+    assert!(help.contains("is_ai=true"), "{help}");
+    assert!(help.contains("never put secrets"), "{help}");
+    assert!(help.contains("every 15 min"), "{help}");
+    assert!(help.contains("who_touched"), "{help}");
+}
+
 #[tokio::test]
 async fn dispatch_record_query_cost_and_timeline() {
     let (server, store, _dir) = server();

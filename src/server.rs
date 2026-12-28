@@ -9,9 +9,19 @@ use rmcp::{ErrorData, ServerHandler};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
+pub const INSTRUCTIONS: &str = "Agent run & change ledger. Call `help` first. Runs and commits sync automatically every 15 min; YOU must supply the signals it cannot infer: call record_change after opening/merging a PR, a CI result, a deploy, or a notable decision/note. Query runs/changes/cost/who_touched/timeline before asking what ran, changed, or cost.";
+
 pub const HELP: &str = r#"# blackbox — agent run & change ledger
 
 The durable record of what agents did, changed and cost.
+
+## When to use
+- After opening/merging a PR, a CI result, a deploy, or a notable decision/note:
+  `record_change(kind=pr|ci|deploy|note, ...)`; set `is_ai=true` for AI-authored work;
+  never put secrets in title/summary/meta.
+- Before asking "what ran / what changed / what did it cost / who touched this path":
+  `runs`, `changes`, `cost`, `who_touched`, `timeline`.
+- Runs and commits sync automatically every 15 min; do not record those manually.
 
 ## Tools
 - `runs(actor?, harness?, since?, status?, limit?)` — agent runs (OpenCode sessions etc.),
@@ -59,7 +69,7 @@ impl BlackboxServer {
             ),
             tool(
                 "runs",
-                "List agent runs newest first, filtered by actor, harness, since (epoch seconds) and status.",
+                "Query the run ledger before asking what ran or is running; filter actor/harness/since/status. Newest first; since = epoch seconds.",
                 schema(
                     json!({
                         "actor": {"type": "string"},
@@ -73,7 +83,7 @@ impl BlackboxServer {
             ),
             tool(
                 "changes",
-                "List changes (commit, pr, ci, deploy, note) newest first, filtered by repo, since and kind.",
+                "Query recorded commits/PRs/CI/deploys/notes before asking what changed; filter repo/kind/since. Newest first.",
                 schema(
                     json!({
                         "repo": {"type": "string"},
@@ -86,12 +96,12 @@ impl BlackboxServer {
             ),
             tool(
                 "cost",
-                "Cost/token summary across runs (totals + per-actor breakdown).",
+                "Query cost totals and per-actor breakdown before asking what it cost.",
                 schema(json!({"since": {"type": "integer"}, "actor": {"type": "string"}}), &[]),
             ),
             tool(
                 "who_touched",
-                "Find commits whose recorded files match a path (exact, directory prefix, or substring).",
+                "Use to answer who touched a path before searching git history. Matches recorded files (exact, directory prefix, or substring).",
                 schema(
                     json!({"path": {"type": "string"}, "since": {"type": "integer", "description": "Epoch seconds"}}),
                     &["path"],
@@ -99,7 +109,7 @@ impl BlackboxServer {
             ),
             tool(
                 "timeline",
-                "Merged recent runs and changes, newest first.",
+                "Use for a merged runs+changes timeline before asking what happened. Newest first.",
                 schema(
                     json!({"since": {"type": "integer"}, "limit": {"type": "integer", "description": "Default 50, cap 200"}}),
                     &[],
@@ -107,7 +117,7 @@ impl BlackboxServer {
             ),
             tool(
                 "record_change",
-                "Record a PR / CI result / deploy / note (idempotent by change_uid or kind+repo+sha).",
+                "Call AFTER opening/merging a PR, a CI result, a deploy, or a notable decision/note. Idempotent by change_uid (or kind+repo+sha); set is_ai=true for AI-authored work; no secrets in title/summary/meta.",
                 schema(
                     json!({
                         "change_uid": {"type": "string"},
@@ -203,9 +213,7 @@ impl ServerHandler for BlackboxServer {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("blackbox", env!("CARGO_PKG_VERSION")))
-            .with_instructions(
-                "Agent run & change ledger. Call `help` first. Use runs/changes/cost/who_touched/timeline/record_change.",
-            )
+            .with_instructions(INSTRUCTIONS)
     }
 
     async fn list_tools(
